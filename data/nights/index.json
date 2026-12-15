@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-15",
+   "headline": "Hunters appear: the Shizu learned to eat other creatures",
+   "span": "Year 6 Summer → Year 11 Summer",
+   "kind": "hunters"
+  },
+  {
    "date": "2026-12-14",
    "headline": "The Shizu took over the garden from the Rudle",
    "span": "Year 1 Spring → Year 6 Summer",
