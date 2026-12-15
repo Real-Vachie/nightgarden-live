@@ -248,7 +248,7 @@ async function loadNights() {
 // ---------- family tree ----------
 function drawTree() {
   if (!W) return;
-  const sp = Object.values(W.species).filter((s) => s.peak >= 3 || s.died === null);
+  const sp = Object.values(W.species).filter((s) => s.peak >= 15 || s.died === null);
   const kids = {}; for (const s of sp) { const p = sp.find((o) => o.id === s.parent) ? s.parent : 0; (kids[p] = kids[p] || []).push(s); }
   const order = []; const walk = (p, depth) => { for (const s of (kids[p] || []).sort((a, b) => a.born - b.born)) { order.push(s); walk(s.id, depth + 1); } }; walk(0, 0);
   const row = 16, Wd = 900, now = W.tick, X = (t) => 150 + t / Math.max(1, now) * (Wd - 160);

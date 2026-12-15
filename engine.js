@@ -9,7 +9,7 @@ export const CFG = {
   PLANT_EVERY: 4,                      // plants update every N ticks
   CENSUS: 600,                         // ticks between species checks / history points
   MIN_POP: 24,                         // below this, wanderers arrive
-  SPLIT_T: 0.55,                       // genome distance that makes a new species
+  SPLIT_T: 0.7,                        // genome distance that makes a new species
   HIDDEN: 8, INPUTS: 17, OUTPUTS: 3,
 };
 const NW = (CFG.INPUTS + CFG.HIDDEN) * CFG.HIDDEN + CFG.HIDDEN * CFG.OUTPUTS;
@@ -437,6 +437,14 @@ function census(w) {
     w.hadHunters = 1; w.hunterAlive = 1;
   } else if (hunters.length) w.noHunt = 0;
   else if (w.hunterAlive && ++w.noHunt >= 4) { w.hunterAlive = 0; w.noHunt = 0; event(w, 'nohunters', 5, 'The last hunters died out; only plant eaters are left', null); }
+  // tidy: small species that died out a while ago leave the books; their children move up a branch
+  for (const id in w.species) {
+    const s = w.species[id];
+    if (s.died !== null && s.peak < 10 && w.tick - s.died > CFG.DAY) {
+      for (const o of Object.values(w.species)) if (o.parent === s.id) o.parent = s.parent;
+      delete w.species[id];
+    }
+  }
   let plants = 0; for (let i = 0; i < w.plants.length; i++) plants += w.plants[i];
   w.history.push({ t: w.tick, c: counts, p: Math.round(plants) });
   if (w.history.length > 3000) w.history = w.history.filter((_, i) => i % 2 === 0 || i > w.history.length - 200);
