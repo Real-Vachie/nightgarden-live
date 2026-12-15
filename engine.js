@@ -346,6 +346,12 @@ function hueWord(h) {
   for (const [lim, n] of names) if (h < lim) return n;
   return 'Rose';
 }
+export function describe(g, color) {
+  const size = g.size < 0.9 ? 'tiny ' : g.size < 1.3 ? '' : g.size < 2 ? 'big ' : 'giant ';
+  const trait = g.speed > 1.4 ? 'swift ' : g.speed < 0.5 ? 'slow ' : g.sense > 160 ? 'keen-eyed ' : g.birth < 0.3 ? 'brood ' : '';
+  const role = g.diet > 0.62 ? 'hunter' : g.diet > 0.35 ? 'forager' : 'grazer';
+  return `${hueWord(color)} ${size}${trait}${role}`.replace(/\s+/g, ' ').toLowerCase();
+}
 export function speciesName(w, g) {
   const size = g.size < 0.9 ? 'Tiny ' : g.size < 1.3 ? '' : g.size < 2 ? 'Big ' : 'Giant ';
   const trait = g.speed > 1.4 ? 'Swift ' : g.speed < 0.5 ? 'Slow ' : g.sense > 160 ? 'Keen-eyed ' : g.birth < 0.3 ? 'Brood ' : '';
@@ -361,9 +367,11 @@ export function speciesName(w, g) {
 
 function newSpecies(w, members, parentId) {
   const g = centroid(members);
+  const pc = parentId && w.species[parentId] ? (w.species[parentId].color ?? w.species[parentId].hue) : null;
+  const color = pc === null ? g.hue : ((pc + (50 + R(w) * 70) * (R(w) < 0.5 ? -1 : 1)) % 360 + 360) % 360;
   let mx = 0, my = 0; for (const c of members) { mx += c.x; my += c.y; } mx /= members.length; my /= members.length;
   const nm = speciesName(w, g);
-  const s = { id: w.nextSp++, parent: parentId, name: nm.name, nick: nm.nick, born: w.tick, died: null, g, hue: g.hue,
+  const s = { id: w.nextSp++, parent: parentId, name: describe(g, color), nick: nm.nick, born: w.tick, died: null, g, hue: color, color,
     count: members.length, peak: members.length, peakT: w.tick, where: placeName(w, mx, my), deaths: {}, kills: 0, maxGen: 0 };
   w.species[s.id] = s;
   for (const c of members) c.sp = s.id;
@@ -415,7 +423,7 @@ function census(w) {
       event(w, 'extinct', s.peak > 40 ? 4 : 1, `The ${s.nick} (${s.name}s) died out`, null, { sp: s.id });
       continue;
     }
-    s.g = centroid(mem); s.hue = s.g.hue;
+    s.g = centroid(mem); s.name = describe(s.g, s.color ?? s.hue); s.hue = s.color ?? s.g.hue;
     for (const c of mem) if (c.gen > s.maxGen) s.maxGen = c.gen;
     if (mem.length > s.peak) { s.peak = mem.length; s.peakT = w.tick; }
     counts[id] = mem.length;
@@ -427,7 +435,8 @@ function census(w) {
     if (!w.hadHunters) event(w, 'hunters', 8, `For the first time, a species hunts: the ${h.nick} (${h.name}s) ${h.where}`, null, { sp: h.id });
     else event(w, 'hunters', 6, `Hunters are back: the ${h.nick} (${h.name}s) ${h.where}`, null, { sp: h.id });
     w.hadHunters = 1; w.hunterAlive = 1;
-  } else if (!hunters.length && w.hunterAlive) { w.hunterAlive = 0; event(w, 'nohunters', 5, 'The last hunters died out; only plant eaters are left', null); }
+  } else if (hunters.length) w.noHunt = 0;
+  else if (w.hunterAlive && ++w.noHunt >= 4) { w.hunterAlive = 0; w.noHunt = 0; event(w, 'nohunters', 5, 'The last hunters died out; only plant eaters are left', null); }
   let plants = 0; for (let i = 0; i < w.plants.length; i++) plants += w.plants[i];
   w.history.push({ t: w.tick, c: counts, p: Math.round(plants) });
   if (w.history.length > 3000) w.history = w.history.filter((_, i) => i % 2 === 0 || i > w.history.length - 200);
@@ -450,7 +459,7 @@ export function serialize(w) {
   return JSON.stringify({
     v: w.v, seed: w.seed, rng: w.rng, tick: w.tick, nextId: w.nextId, nextSp: w.nextSp, gw: w.gw, gh: w.gh,
     terr: Array.from(w.terr), fert: Array.from(w.fert, r3), plants: Array.from(w.plants, r3), regions: w.regions,
-    carcasses: w.carcasses.map(k => ({ x: r1(k.x), y: r1(k.y), e: r3(k.e), s: r3(k.s) })), species: w.species, history: w.history, events: w.events, counters: w.counters, dominant: w.dominant, hadHunters: w.hadHunters, hunterAlive: w.hunterAlive, domCand: w.domCand, domRun: w.domRun,
+    carcasses: w.carcasses.map(k => ({ x: r1(k.x), y: r1(k.y), e: r3(k.e), s: r3(k.s) })), species: w.species, history: w.history, events: w.events, counters: w.counters, dominant: w.dominant, hadHunters: w.hadHunters, hunterAlive: w.hunterAlive, domCand: w.domCand, domRun: w.domRun, noHunt: w.noHunt,
     creatures: w.creatures.map(c => ({ ...c, x: r1(c.x), y: r1(c.y), a: r3(c.a), e: r3(c.e), v: r3(c.v),
       g: Object.fromEntries(Object.entries(c.g).map(([k, v]) => [k, r3(v)])), br: c.br.map(r3), mem: c.mem.map(r3) })),
   });

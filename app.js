@@ -76,22 +76,23 @@ function drawPlants() {
   ctx.drawImage(plantCv, 0, 0, CFG.W, CFG.H);
 }
 function drawCreature(c, L, dim) {
-  const g = c.g, r = radius(g) * 1.35, hunter = g.diet > 0.6, mid = g.diet > 0.35;
+  const g = c.g, r = radius(g) * 1.35, hunter = g.diet > 0.62, mid = g.diet > 0.35;
+  const sp = W.species[c.sp], col = sp ? (sp.color ?? sp.hue) : g.hue;
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.globalAlpha = dim ? 0.25 : 1;
   // legs
   const ph = (c.age * c.v * 0.35) % 6.283, lg = r * 0.75;
-  ctx.strokeStyle = hsl(g.hue, 30, 30); ctx.lineWidth = Math.max(1, r * 0.18); ctx.lineCap = 'round';
+  ctx.strokeStyle = hsl(col, 30, 30); ctx.lineWidth = Math.max(1, r * 0.18); ctx.lineCap = 'round';
   for (const s of [-1, 1]) for (const o of [-0.35, 0.35]) {
     const sw = Math.sin(ph + (s > 0 ? 0 : 3.14) + o * 4) * r * 0.3 * Math.min(1, c.v * 2);
     ctx.beginPath(); ctx.moveTo(o * r, s * r * 0.5); ctx.lineTo(o * r + sw, s * (r * 0.5 + lg)); ctx.stroke();
   }
   // body
-  ctx.fillStyle = hsl(g.hue, hunter ? 45 : 55, hunter ? 48 : 64);
+  ctx.fillStyle = hsl(col, hunter ? 50 : 58, hunter ? 50 : 64);
   ctx.beginPath();
   if (hunter) { ctx.moveTo(r * 1.5, 0); ctx.quadraticCurveTo(r * 0.6, -r * 1.05, -r * 1.1, -r * 0.6); ctx.lineTo(-r * 1.1, r * 0.6); ctx.quadraticCurveTo(r * 0.6, r * 1.05, r * 1.5, 0); }
   else ctx.ellipse(0, 0, r * 1.2, r * (mid ? 0.85 : 0.95), 0, 0, 7);
   ctx.fill();
-  ctx.fillStyle = hsl(g.hue, 40, hunter ? 36 : 50, 0.7);
+  ctx.fillStyle = hsl(col, 40, hunter ? 36 : 50, 0.7);
   ctx.beginPath(); ctx.ellipse(-r * 0.2, 0, r * 0.55, r * 0.4, 0, 0, 7); ctx.fill();
   // eyes (glow a little at night)
   const night = 1 - L;
@@ -185,9 +186,9 @@ function drawFollow() {
   const el = $('#followcard');
   if (!follow) { el.innerHTML = '<h3>Creature</h3><div class="note">Tap a creature to follow it. Tap a species to light it up.</div>'; return; }
   const c = follow, s = W.species[c.sp] || { nick: '?', name: '', hue: c.g.hue }, cap = 40 * Math.pow(c.g.size, 1.4) + 10;
-  const diet = c.g.diet > 0.65 ? 'hunts other creatures' : c.g.diet > 0.35 ? 'eats plants and meat' : 'eats plants';
+  const diet = c.g.diet > 0.62 ? 'hunts other creatures' : c.g.diet > 0.35 ? 'eats plants and meat' : 'eats plants';
   el.innerHTML = `<h3>Creature #${c.id}${c.dead ? ' (gone)' : ''}</h3>
-    <div style="margin-bottom:8px"><span class="dot" style="background:${hsl(c.g.hue)}"></span> a <b>${esc(s.nick)}</b> (${esc(s.name)}), ${diet}.<br>
+    <div style="margin-bottom:8px"><span class="dot" style="background:${hsl(s.hue)}"></span> a <b>${esc(s.nick)}</b> (${esc(s.name)}), ${diet}.<br>
     <span class="note">Generation ${c.gen} · ${(c.age / CFG.DAY).toFixed(1)} days old · ${c.kids} babies${c.kills ? ` · ${c.kills} caught` : ''}</span></div>
     <div class="genes"><span>Energy</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, c.e / cap * 100))}%;background:var(--warm)"></i></span>
     ${GENE_INFO.map(([k, n, lo, hi]) => `<span>${n}</span><span class="bar"><i style="width:${(c.g[k] - lo) / (hi - lo) * 100}%"></i></span>`).join('')}</div>`;
