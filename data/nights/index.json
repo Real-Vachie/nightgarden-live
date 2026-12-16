@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-16",
+   "headline": "The Sura took over the garden from the Shivo",
+   "span": "Year 11 Summer → Year 16 Summer",
+   "kind": "takeover"
+  },
+  {
    "date": "2026-12-15",
    "headline": "Hunters appear: the Shizu learned to eat other creatures",
    "span": "Year 6 Summer → Year 11 Summer",
