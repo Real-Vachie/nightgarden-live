@@ -4,6 +4,10 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hsl = (h, s = 55, l = 62, a = 1) => `hsla(${h | 0},${s}%,${l}%,${a})`;
 const dayOf = (t) => (t / CFG.DAY + 1).toFixed(0);
+// two gardens: the wild one (data/) and the twin where one family line has a mind (data/twin/, ?g=twin)
+const TWIN = new URLSearchParams(location.search).get('g') === 'twin', BASE = TWIN ? 'data/twin/' : 'data/';
+$(TWIN ? '#g-twin' : '#g-wild').classList.add('on');
+if (TWIN) { $('#mindtab').hidden = false; document.title = 'Nightgarden: the Minded'; }
 
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -23,6 +27,7 @@ function showTab(t) {
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.tab === t);
   for (const s of document.querySelectorAll('main > section')) s.classList.toggle('on', s.id === t);
   if (t === 'tree') drawTree();
+  if (t === 'mind') drawMind();
   history.replaceState(null, '', '#' + t);
 }
 
@@ -116,7 +121,9 @@ function render() {
   drawPlants();
   ctx.fillStyle = 'rgba(190,120,110,.55)';
   for (const k of W.carcasses) { ctx.beginPath(); ctx.arc(k.x, k.y, 2 + Math.min(4, k.e / 6), 0, 7); ctx.fill(); }
+  if (W.mind) drawPlaces(z);
   for (const c of W.creatures) drawCreature(c, L, highlight && c.sp !== highlight);
+  if (W.mind) { ctx.strokeStyle = 'rgba(231,180,106,.75)'; ctx.lineWidth = 1.2 / Math.sqrt(z); for (const c of W.creatures) if (c.m) { ctx.beginPath(); ctx.arc(c.x, c.y, radius(c.g) * 1.35 * 1.9, 0, 7); ctx.stroke(); } }
   if (follow) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.arc(follow.x, follow.y, radius(follow.g) * 2.2, 0, 7); ctx.stroke(); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (L < 0.95) { ctx.fillStyle = `rgba(8,12,38,${(1 - L) * 0.55})`; ctx.fillRect(0, 0, CFG.W, CFG.H); }
@@ -181,6 +188,47 @@ function drawSpecies(force) {
   $('#splist').innerHTML = list.map((s) => `<div class="sprow${s.id === highlight ? ' on' : ''}" data-sp="${s.id}">${speciesRowHTML(s)}</div>`).join('') || '<div class="note">Nobody right now.</div>';
   for (const r of document.querySelectorAll('#splist .sprow')) r.onclick = () => { const id = +r.dataset.sp; highlight = highlight === id ? null : id; drawSpecies(true); };
 }
+// the Minded's places: nest, finished places (solid) and projects being built (dashed, with how far along)
+const FX_ICON = { den: '◐', shelter: '⌂', store: '▣', thorns: '✶', sow: '❀', dig: '≈', pile: '▲', fill: '▭', clear: '·' };
+function drawPlaces(z) {
+  const m = W.mind, C = CFG.CELL;
+  const box = (p, dashed, label) => {
+    const r = p.shape === 'spot' ? C * 0.7 : C * 1.6;
+    ctx.save(); ctx.setLineDash(dashed ? [5, 4] : []); ctx.strokeStyle = dashed ? 'rgba(231,180,106,.7)' : 'rgba(231,180,106,.95)'; ctx.lineWidth = 2 / Math.sqrt(z);
+    if (p.shape === 'line') { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x2, p.y2); ctx.stroke(); } else ctx.strokeRect(p.x - r, p.y - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,236,200,.95)'; ctx.font = `${Math.max(9, 13 / Math.sqrt(z))}px system-ui`; ctx.textAlign = 'center';
+    ctx.fillText(`${p.effects.map((f) => FX_ICON[f] || '').join('')} ${label}`, p.x, p.y - (p.shape === 'spot' ? C : C * 2) - 2);
+  };
+  for (const b of m.built) box(b, false, b.name);
+  for (const p of m.projects) box(p, true, `${p.name} ${Math.round(p.progress / p.cost * 100)}%`);
+  ctx.fillStyle = 'rgba(231,180,106,.9)'; ctx.beginPath(); ctx.arc(m.nest.x, m.nest.y, 5, 0, 7); ctx.fill();
+  ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('nest', m.nest.x, m.nest.y + 17);
+}
+
+// ---------- mind ----------
+const SAY_ACT = (d) => d.act === 'go' ? `go ${d.to === 'away' ? 'away from meat eaters' : 'to ' + d.to.replace(':', ' ')}` : d.act === 'pace' ? `walk at ${Math.round(d.v * 100)}% speed` : d.act === 'rest' ? 'stand still and rest' : d.act === 'work' ? 'go and build' : 'share food with hungry kin';
+const SAY_COND = ([k, op, v]) => `${k.replace('_', ' ')} ${op} ${v}`;
+async function drawMind() {
+  const el = $('#mindbody'); if (!W || !W.mind) { el.innerHTML = '<div class="empty">The mind has not woken yet.</div>'; return; }
+  const m = W.mind, mem = W.creatures.filter((c) => c.m);
+  const listen = mem.length ? Math.round(mem.reduce((a, c) => a + (c.ls ?? 0.5), 0) / mem.length * 100) : 0;
+  let wild = null; try { wild = await getJSON('data/nights/index.json'); } catch {}
+  const th = m.thoughts.slice().reverse();
+  el.innerHTML = `<div class="kicker">The twin garden</div><h2 class="headline">${m.alive ? `The Minded: ${mem.length} alive` : 'The Minded are gone'}</h2>
+    <p>This garden started as an exact copy of the wild one. Then ${m.from.count} of the ${esc(m.from.nick)} woke up with a shared mind: two small AIs that think a few times a night. The <b style="color:var(--warm)">Dreamer</b> imagines, the <b style="color:#8fb8f0">Judge</b> checks the numbers and decides. Their rules nudge every Minded (gold rings), and they can build: ponds, walls, dens, food stores. Each Minded listens only part of the time, and how much it listens is passed on to its babies, so good advice spreads and bad advice gets ignored. Minds are rare and costly: each Minded needs 25% more food to live, and the mind can hold at most 40.</p>
+    <div class="tiles">${tile(mem.length, 'Minded alive')}${tile(m.peak || mem.length, 'most at once')}${tile(listen + '%', 'listening to the mind')}${tile(m.thinks, 'times it thought')}${tile(m.lives || 1, (m.lives || 1) > 1 ? 'lives (woke again)' : 'life so far')}${tile(m.built.length + m.done.length, 'things built')}${tile(m.wishes.length, 'wishes')}</div>
+    <div class="mindgrid"><div class="card"><h3>What it thought (newest first)</h3>${th.map((t) => `<div class="think"><small class="note">${esc(t.when)}</small>${t.alarm ? `<span class="badge">alarm: ${t.alarm.from} → ${t.alarm.to}</span>` : ''}
+      <div class="who">Dreamer</div><p>${esc(t.dream)}</p>${t.judge ? `<div class="who j">Judge</div><p>${esc(t.judge)}</p>` : ''}
+      <ul>${t.applied.map((a) => `<li>${esc(a)}</li>`).join('')}${t.dropped.map((d) => `<li class="no">✗ ${esc(d.what)}: ${esc(d.why)}</li>`).join('')}</ul></div>`).join('') || '<div class="note">Not yet.</div>'}</div>
+    <div><div class="card"><h3>Its rules now (first that fits wins)</h3>${m.rules.map((r) => `<div class="rule"><b>${esc(r.name)}</b>${r.when.length ? 'when ' + esc(r.when.map(SAY_COND).join(' and ')) : 'always'}: ${esc(r.do.map(SAY_ACT).join(', '))}<br><small>${esc(r.why)}</small></div>`).join('') || '<div class="note">None yet.</div>'}</div>
+    <div class="card" style="margin-top:14px"><h3>Built and building</h3>${[...m.projects.map((p) => `<div class="rule"><b>${esc(p.name)} · ${Math.round(p.progress / p.cost * 100)}%</b>${esc(p.effects.join(' + '))}<br><small>${esc(p.why)}</small></div>`), ...m.built.map((b) => `<div class="rule"><b>${esc(b.name)} ✓</b>${esc(b.effects.join(' + '))}<br><small>${esc(b.why)}</small></div>`), ...m.done.map((b) => `<div class="rule"><b>${esc(b.name)} ✓</b>${esc(b.effects.join(' + '))} (land changed)</div>`)].join('') || '<div class="note">Nothing yet.</div>'}
+      <p class="note">Land changed so far: ${m.cellsUsed} of 160 squares.</p></div>
+    <div class="card" style="margin-top:14px"><h3>Wishes</h3><div class="note" style="margin-bottom:6px">Things it wanted to do that its rule language can't do yet.</div>${m.wishes.slice().reverse().map((x) => `<div class="rule">${esc(x.text)}</div>`).join('') || '<div class="note">None yet.</div>'}</div>
+    <div class="card" style="margin-top:14px"><h3>Its journal</h3><div class="journal">${esc(m.journal || 'Empty.')}</div></div></div></div>
+    ${wild && wild.nights[0] ? `<p class="note" style="margin-top:14px">Meanwhile in the <a href="./">wild garden</a>: ${esc(wild.nights[0].headline)}</p>` : ''}`;
+}
+
 const GENE_INFO = [['size', 'Size', 0.5, 3], ['speed', 'Speed', 0.2, 2], ['sense', 'Sight', 30, 220], ['diet', 'Meat eating', 0, 1], ['birth', 'Baby share', 0.2, 0.7], ['matur', 'Waits until full', 0.45, 0.95]];
 function drawFollow() {
   const el = $('#followcard');
@@ -221,7 +269,7 @@ function chartSVG(points, spInfo) {
 async function showNight(date) {
   const body = $('#recapbody');
   try {
-    const n = NIGHT_CACHE[date] || (NIGHT_CACHE[date] = await getJSON(`data/nights/${date}.json`));
+    const n = NIGHT_CACHE[date] || (NIGHT_CACHE[date] = await getJSON(`${BASE}nights/${date}.json`));
     const st = n.stats;
     body.innerHTML = `<div class="kicker">Night of ${esc(n.date)} · ${esc(n.span)}</div>
       <h2 class="headline">${esc(n.headline)}</h2><p>${esc(n.paragraph)}</p>
@@ -233,13 +281,13 @@ async function showNight(date) {
     const mb = $('#moment');
     if (mb) mb.onclick = async () => {
       mb.disabled = true; mb.textContent = 'Loading…';
-      try { await loadWorld(`data/${n.moment.file}`); $('#watchnote').textContent = `Replaying from just before: ${n.moment.text}. Same start as the real night; small details can turn out differently.`; showTab('watch'); }
+      try { await loadWorld(`${BASE}${n.moment.file}`); $('#watchnote').textContent = `Replaying from just before: ${n.moment.text}. Same start as the real night; small details can turn out differently.`; showTab('watch'); }
       catch (e) { mb.textContent = 'Could not load the moment'; }
     };
   } catch (e) { body.innerHTML = '<div class="empty">No recap yet. The first night runs at 2 am.</div>'; }
 }
 async function loadNights() {
-  try { NIGHTS = (await getJSON('data/nights/index.json')).nights || []; } catch { NIGHTS = []; }
+  try { NIGHTS = (await getJSON(`${BASE}nights/index.json`)).nights || []; } catch { NIGHTS = []; }
   $('#nightlist').innerHTML = NIGHTS.map((n) => `<a href="#" data-date="${esc(n.date)}">${esc(n.headline)}<small>${esc(n.date)} · ${esc(n.span)}</small></a>`).join('') || '<div class="empty">No nights yet.</div>';
   for (const a of document.querySelectorAll('#nightlist a')) a.onclick = (e) => { e.preventDefault(); showNight(a.dataset.date); showTab('recap'); };
   if (NIGHTS.length) showNight(NIGHTS[0].date);
@@ -276,9 +324,9 @@ async function loadWorld(url) {
   follow = null; highlight = null; buildTerrain(); $('#tour').classList.toggle('on', tour); drawSpecies(true); drawFollow();
 }
 (async () => {
-  try { await loadWorld('data/world.json.gz'); }
-  catch (e) { $('#hud').textContent = 'The garden could not load. Try again in a minute.'; console.error(e); }
+  try { await loadWorld(`${BASE}world.json.gz`); }
+  catch (e) { $('#hud').textContent = TWIN ? 'The Minded garden starts with tonight\'s run. Come back in the morning.' : 'The garden could not load. Try again in a minute.'; console.error(e); }
   requestAnimationFrame(loop);
   loadNights();
-  const t = location.hash.slice(1); if (['recap', 'tree', 'nights'].includes(t)) showTab(t);
+  const t = location.hash.slice(1); if (['recap', 'tree', 'nights'].includes(t) || (TWIN && t === 'mind')) showTab(t);
 })();

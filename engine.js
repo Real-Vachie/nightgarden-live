@@ -1,5 +1,7 @@
 // Nightgarden engine: one living terrarium. Runs the same in node (nightly) and the browser (viewer).
 // Plain ES module, no dependencies. Everything random goes through the world's own seeded RNG.
+// The twin garden has w.mind (sim/mind.js); a world without it runs exactly as before.
+import { MIND, evalMind, steer, tend, livingCost, hiddenFrom, slowedBy } from './mind.js';
 
 export const CFG = {
   W: 1600, H: 1000, CELL: 20,          // world size in units, plant grid cell
@@ -184,6 +186,7 @@ function spawnWanderer(w, initial, base) {
 function makeCreature(w, x, y, g, br, gen, parent) {
   const c = { id: w.nextId++, x, y, a: R(w) * 6.2831853, v: 0, e: 0, age: 0, g, br, mem: new Array(CFG.HIDDEN).fill(0),
     gen, sp: parent ? parent.sp : 0, kills: 0, kids: 0, atk: 0 };
+  if (parent && parent.m && w.mind && (w.mind.count || 0) < MIND.CAP) { w.mind.count = (w.mind.count || 0) + 1; c.m = 1; c.ls = clamp((parent.ls ?? 0.5) + gauss(w) * 0.06, 0, 1); } // how much it listens to the mind, inherited
   w.creatures.push(c);
   return c;
 }
@@ -202,14 +205,23 @@ function rebuildGrid(w) {
   for (const k of w.carcasses) { const key = ((k.x / 80) | 0) * 1000 + ((k.y / 80) | 0); let b = cgrid.get(key); if (!b) cgrid.set(key, b = []); b.push(k); }
   for (const c of w.creatures) { const k = ((c.x / 80) | 0) * 1000 + ((c.y / 80) | 0); let b = grid.get(k); if (!b) grid.set(k, b = []); b.push(c); }
 }
-function nearest(c, range) {
+function nearest(c, range, w) {
   let best = null, bd = range * range;
   const r = Math.ceil(range / 80), cx = (c.x / 80) | 0, cy = (c.y / 80) | 0;
   for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) {
     const b = grid.get(i * 1000 + j); if (!b) continue;
-    for (const o of b) { if (o === c || o.dead) continue; const dx = o.x - c.x, dy = o.y - c.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; } }
+    for (const o of b) { if (o === c || o.dead || (w && hiddenFrom(w, c, o))) continue; const dx = o.x - c.x, dy = o.y - c.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; } }
   }
   return best;
+}
+
+function* near(c, range) {
+  const r = Math.ceil(range / 80), cx = (c.x / 80) | 0, cy = (c.y / 80) | 0;
+  for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) { const b = grid.get(i * 1000 + j); if (b) yield* b; }
+}
+let MCTX = null;
+function mctx() {
+  return MCTX || (MCTX = { cap: capacity, light, season: seasonIdx, near, MAXB: CFG.MAXB, DAY: CFG.DAY, event: (w, k, sc, text, at) => event(w, k, sc, text, at), place: placeName });
 }
 
 export function light(w) { const p = (w.tick % CFG.DAY) / CFG.DAY; return clamp(0.5 - 0.6 * Math.cos(6.2831853 * p), 0.08, 1); }
@@ -230,7 +242,8 @@ export function step(w) {
   }
   rebuildGrid(w);
   const H = CFG.HIDDEN, I = CFG.INPUTS + H, O = I * H;
-  const list = w.creatures;
+  const list = w.creatures, M = w.mind && w.mind.alive ? w.mind : null;
+  if (M) w._C = CFG.CELL;
   for (let ci = 0; ci < list.length; ci++) {
     const c = list[ci]; if (c.dead) continue;
     const g = c.g, rad = radius(g), cap = capacity(g), sense = g.sense * (0.55 + 0.45 * L);
@@ -244,7 +257,7 @@ export function step(w) {
     }
     const ax = c.x + Math.cos(c.a) * (rad + 10), ay = c.y + Math.sin(c.a) * (rad + 10);
     inp[6] = blocked(w, ax, ay) ? 1 : w.terr[cellAt(w, ax, ay)] === 1 ? 0.5 : 0;
-    const o = nearest(c, sense);
+    const o = nearest(c, sense, M ? w : null);
     if (o) {
       const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy), rel = Math.atan2(dy, dx) - c.a;
       inp[7] = 1; inp[8] = Math.sin(rel); inp[9] = Math.cos(rel); inp[10] = 1 - d / sense;
@@ -266,6 +279,10 @@ export function step(w) {
     c.a += Math.tanh(o0) * 0.16;
     const inWater = w.terr[here] === 1;
     c.v = (1 / (1 + Math.exp(-o1))) * g.speed * 1.3 * (inWater ? 0.35 : 1);
+    if (M) {
+      if (c.m) { if (w.tick % MIND.EVAL_EVERY === c.id % MIND.EVAL_EVERY) evalMind(w, c, mctx()); steer(c); }
+      else if (slowedBy(w, c)) c.v *= 0.5;
+    }
     const nx = c.x + Math.cos(c.a) * c.v, ny = c.y + Math.sin(c.a) * c.v;
     if (!blocked(w, nx, ny)) { c.x = nx; c.y = ny; } else { c.a += 1.2 + R(w); c.v = 0; }
     // eat plants
@@ -289,7 +306,8 @@ export function step(w) {
       }
     }
     // pay to live
-    c.e -= 0.009 * Math.pow(g.size, 0.8) + 0.0035 * g.size * c.v * c.v + 0.00003 * g.sense + 0.003 + (inWater ? 0.004 : 0);
+    c.e -= (0.009 * Math.pow(g.size, 0.8) + 0.0035 * g.size * c.v * c.v + 0.00003 * g.sense + 0.003 + (inWater ? 0.004 : 0)) * (M && c.m ? livingCost(w, c) : 1);
+    if (M && c.m) tend(w, c, mctx());
     if (c.e > cap) c.e = cap;
     c.age++;
     if (c.e <= 0) { kill(w, c, 'starved'); continue; }
@@ -301,7 +319,7 @@ export function step(w) {
       const an = R(w) * 6.28, bx = c.x + Math.cos(an) * rad * 2, by = c.y + Math.sin(an) * rad * 2;
       if (!blocked(w, bx, by)) {
         const k = makeCreature(w, bx, by, ng, nb, c.gen + 1, c);
-        k.e = Math.min(share * 0.9, capacity(ng)); c.kids++; w.counters.births++;
+        k.e = Math.min(share * 0.9, capacity(ng)); c.kids++; w.counters.births++; if (c.m && w.mind) w.mind.stats.births = (w.mind.stats.births || 0) + 1;
       }
     }
   }
@@ -317,6 +335,7 @@ export function step(w) {
 
 function kill(w, c, why, by) {
   c.dead = 1; w.counters[why]++;
+  if (c.m && w.mind) { const d = w.mind.stats.deaths || (w.mind.stats.deaths = {}); d[why] = (d[why] || 0) + 1; }
   if (why !== 'eaten' && w.carcasses.length < 300) w.carcasses.push({ x: c.x, y: c.y, e: bodyValue(c.g), s: c.g.size });
   const s = w.species[c.sp]; if (s) s.deaths[why] = (s.deaths[why] || 0) + 1;
   if (by && w.species[by.sp]) w.species[by.sp].kills = (w.species[by.sp].kills || 0) + 1;
@@ -445,6 +464,11 @@ function census(w) {
       delete w.species[id];
     }
   }
+  if (w.mind && w.mind.alive) {
+    let n = 0; for (const c of w.creatures) if (c.m) n++;
+    w.mind.count = n; if (n > (w.mind.peak || 0)) w.mind.peak = n;
+    if (!n) { w.mind.alive = 0; w.mind.died = w.tick; event(w, 'mindlost', 9, 'The last of the Minded died; their rules and buildings are all that is left', null); }
+  }
   let plants = 0; for (let i = 0; i < w.plants.length; i++) plants += w.plants[i];
   w.history.push({ t: w.tick, c: counts, p: Math.round(plants) });
   if (w.history.length > 3000) w.history = w.history.filter((_, i) => i % 2 === 0 || i > w.history.length - 200);
@@ -468,7 +492,8 @@ export function serialize(w) {
     v: w.v, seed: w.seed, rng: w.rng, tick: w.tick, nextId: w.nextId, nextSp: w.nextSp, gw: w.gw, gh: w.gh,
     terr: Array.from(w.terr), fert: Array.from(w.fert, r3), plants: Array.from(w.plants, r3), regions: w.regions,
     carcasses: w.carcasses.map(k => ({ x: r1(k.x), y: r1(k.y), e: r3(k.e), s: r3(k.s) })), species: w.species, history: w.history, events: w.events, counters: w.counters, dominant: w.dominant, hadHunters: w.hadHunters, hunterAlive: w.hunterAlive, domCand: w.domCand, domRun: w.domRun, noHunt: w.noHunt,
-    creatures: w.creatures.map(c => ({ ...c, x: r1(c.x), y: r1(c.y), a: r3(c.a), e: r3(c.e), v: r3(c.v),
+    ...(w.mind ? { mind: w.mind } : {}),
+    creatures: w.creatures.map(({ mg, mp, mw, mr, ...c }) => ({ ...c, x: r1(c.x), y: r1(c.y), a: r3(c.a), e: r3(c.e), v: r3(c.v),
       g: Object.fromEntries(Object.entries(c.g).map(([k, v]) => [k, r3(v)])), br: c.br.map(r3), mem: c.mem.map(r3) })),
   });
 }

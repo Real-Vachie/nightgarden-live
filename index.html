@@ -63,6 +63,25 @@
   .nightlist a small { color: var(--dim); display: block; }
   .empty { color: var(--dim); padding: 30px 0; text-align: center; }
   a { color: var(--accent); }
+  .garden { display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin-left: auto; }
+  .garden a { padding: 5px 12px; border-radius: 999px; color: var(--dim); text-decoration: none; font-size: 14px; }
+  .garden a.on { background: var(--panel2); color: var(--text); }
+  .garden a.on#g-twin { color: var(--warm); }
+  .mindgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+  @media (max-width: 800px) { .mindgrid { grid-template-columns: 1fr; } }
+  .think { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .think:last-child { border: 0; }
+  .think .who { color: var(--warm); font-weight: 600; font-size: 13px; }
+  .think .who.j { color: #8fb8f0; }
+  .think p { margin: 2px 0 8px; }
+  .think ul { margin: 0; padding-left: 18px; font-size: 14px; }
+  .think li.no { color: var(--dim); }
+  .badge { background: var(--bad); color: #1b0d0b; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 600; margin-left: 6px; }
+  .rule { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .rule:last-child { border: 0; }
+  .rule b { display: block; }
+  .rule small { color: var(--dim); }
+  .journal { white-space: pre-wrap; font-size: 14px; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -73,7 +92,9 @@
     <button data-tab="recap">Last night</button>
     <button data-tab="tree">Family tree</button>
     <button data-tab="nights">All nights</button>
+    <button data-tab="mind" id="mindtab" hidden>Mind</button>
   </nav>
+  <div class="garden"><a href="./" id="g-wild">Wild garden</a><a href="./?g=twin" id="g-twin">Minded garden</a></div>
 </header>
 <main>
   <section id="watch" class="on">
@@ -102,6 +123,7 @@
   <section id="tree"><div class="wrap"><div class="kicker">Every species so far</div><h2 class="headline">Family tree</h2>
     <p class="note">Each bar is a species, from the day it appeared to the day it died out (or today). Thin lines show which species it branched off from. Tap a bar to see who it was.</p>
     <div class="card tree" id="treebody"></div><div class="card" id="treeinfo" style="margin-top:12px"><div class="note">Tap a bar.</div></div></div></section>
+  <section id="mind"><div class="wrap" id="mindbody"><div class="empty">The mind has not thought yet.</div></div></section>
   <section id="nights"><div class="wrap"><h2 class="headline">All nights</h2><div class="nightlist" id="nightlist"></div></div></section>
 </main>
 <script type="module" src="app.js"></script>
