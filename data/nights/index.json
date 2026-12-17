@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-17",
+   "headline": "The Bawen are gone",
+   "span": "Year 16 Summer → Year 21 Summer",
+   "kind": "extinct"
+  },
+  {
    "date": "2026-12-16",
    "headline": "The Sura took over the garden from the Shivo",
    "span": "Year 11 Summer → Year 16 Summer",
