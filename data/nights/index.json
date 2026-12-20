@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-20",
+   "headline": "The Quawen took over the garden from the Tarro",
+   "span": "Year 26 Summer → Year 31 Summer",
+   "kind": "takeover"
+  },
+  {
    "date": "2026-12-18",
    "headline": "Hunters are back: the Tarro",
    "span": "Year 21 Summer → Year 26 Summer",
