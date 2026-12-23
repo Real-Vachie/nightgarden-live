@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-23",
+   "headline": "Hunters are back: the Shinda",
+   "span": "Year 41 Summer → Year 46 Summer",
+   "kind": "hunters"
+  },
+  {
    "date": "2026-12-22",
    "headline": "The Kolin took over the garden from the Barro",
    "span": "Year 36 Summer → Year 41 Summer",
