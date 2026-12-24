@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-24",
+   "headline": "The Shidle took over the garden from the Shinda",
+   "span": "Year 46 Summer → Year 51 Summer",
+   "kind": "takeover"
+  },
+  {
    "date": "2026-12-23",
    "headline": "Hunters are back: the Shinda",
    "span": "Year 41 Summer → Year 46 Summer",

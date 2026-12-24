@@ -45,6 +45,19 @@ export const GENES = {
   birth: [0.2, 0.7],   // share of energy given to each baby
   matur: [0.45, 0.95], // how full it must be before having a baby
 };
+// Room to grow (Vachie, 2026-12-23): the wild garden had hit the tops above, so bodies may go past them, but every
+// step past costs more than the one before (growthCost). GENES stays the ruler for mutation steps and species
+// distance. The stopped minded garden (w.mind) keeps the old tops. Switch: GROW_ON = false = the old garden.
+export const GROW_ON = true;
+const TOP = { size: 6, speed: 4, sense: 440 };
+// size must climb steepest: with cheap size (1.2-8) the hunters grew too big to feed themselves and died out in trials
+const PAY = { size: 25, speed: 3, sense: 1.2 };
+const topOf = (w, k) => (GROW_ON && !w.mind && TOP[k]) || GENES[k][1];
+function growthCost(g) {
+  let m = 1;
+  for (const k in TOP) { const over = g[k] / GENES[k][1] - 1; if (over > 0) m += PAY[k] * (over + 3 * over * over); }
+  return m;
+}
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export function genomeDistance(a, b) {
@@ -73,7 +86,7 @@ function mutate(w, g, br) {
   const ng = { ...g };
   const big = R(w) < 0.01;
   for (const k in GENES) {
-    if (R(w) < 0.35 || big) { const [lo, hi] = GENES[k]; ng[k] = clamp(ng[k] + gauss(w) * (hi - lo) * (big ? 0.2 : 0.04), lo, hi); }
+    if (R(w) < 0.35 || big) { const [lo, hi] = GENES[k]; ng[k] = clamp(ng[k] + gauss(w) * (hi - lo) * (big ? 0.2 : 0.04), lo, topOf(w, k)); }
   }
   ng.hue = ((ng.hue + gauss(w) * (big ? 30 : 5)) % 360 + 360) % 360;
   const nb = br.slice();
@@ -306,7 +319,7 @@ export function step(w) {
       }
     }
     // pay to live
-    c.e -= (0.009 * Math.pow(g.size, 0.8) + 0.0035 * g.size * c.v * c.v + 0.00003 * g.sense + 0.003 + (inWater ? 0.004 : 0)) * (M && c.m ? livingCost(w, c) : 1);
+    c.e -= (0.009 * Math.pow(g.size, 0.8) + 0.0035 * g.size * c.v * c.v + 0.00003 * g.sense + 0.003 + (inWater ? 0.004 : 0)) * (M && c.m ? livingCost(w, c) : 1) * growthCost(g);
     if (M && c.m) tend(w, c, mctx());
     if (c.e > cap) c.e = cap;
     c.age++;
