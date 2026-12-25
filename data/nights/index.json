@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-25",
+   "headline": "Hunters are back: the Nett",
+   "span": "Year 51 Summer → Year 56 Summer",
+   "kind": "hunters"
+  },
+  {
    "date": "2026-12-24",
    "headline": "The Shidle took over the garden from the Shinda",
    "span": "Year 46 Summer → Year 51 Summer",
