@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-28",
+   "headline": "The Arimop took over the garden from the Mira",
+   "span": "Year 66 Summer → Year 71 Summer",
+   "kind": "takeover"
+  },
+  {
    "date": "2026-12-27",
    "headline": "Hunters are back: the Quara",
    "span": "Year 61 Summer → Year 66 Summer",
