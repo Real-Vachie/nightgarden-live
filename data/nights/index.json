@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-29",
+   "headline": "A new species: the Newen",
+   "span": "Year 71 Summer → Year 76 Summer",
+   "kind": "split"
+  },
+  {
    "date": "2026-12-28",
    "headline": "The Arimop took over the garden from the Mira",
    "span": "Year 66 Summer → Year 71 Summer",
