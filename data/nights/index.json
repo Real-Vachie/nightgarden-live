@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-30",
+   "headline": "A hard winter: the garden fell from 165 creatures to 70",
+   "span": "Year 76 Summer → Year 81 Summer",
+   "kind": "dieoff"
+  },
+  {
    "date": "2026-12-29",
    "headline": "A new species: the Newen",
    "span": "Year 71 Summer → Year 76 Summer",
