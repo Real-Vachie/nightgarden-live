@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2026-12-31",
+   "headline": "Hunters are back: the Zelvo",
+   "span": "Year 81 Summer → Year 86 Summer",
+   "kind": "hunters"
+  },
+  {
    "date": "2026-12-30",
    "headline": "A hard winter: the garden fell from 165 creatures to 70",
    "span": "Year 76 Summer → Year 81 Summer",
