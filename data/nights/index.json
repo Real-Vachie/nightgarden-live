@@ -1,6 +1,12 @@
 {
  "nights": [
   {
+   "date": "2027-01-01",
+   "headline": "The Tivlin took over the garden from the Talin",
+   "span": "Year 86 Summer → Year 91 Summer",
+   "kind": "takeover"
+  },
+  {
    "date": "2026-12-31",
    "headline": "Hunters are back: the Zelvo",
    "span": "Year 81 Summer → Year 86 Summer",
